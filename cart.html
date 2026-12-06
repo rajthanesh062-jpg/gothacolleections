@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:8px;font-family:Georgia,"Times New Roman",serif;color:#fff;background:transparent}
+  .wrap{max-width:860px;margin:0 auto}
+  .item{display:flex;align-items:center;gap:14px;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:12px;margin-bottom:12px}
+  .thumb{width:84px;height:84px;border-radius:8px;object-fit:cover;background:rgba(255,255,255,.18);color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;flex:none}
+  .info{flex:1;min-width:140px}
+  .name{font-size:18px;font-weight:bold;color:#fff}
+  .meta{font-size:14px;color:#fff;opacity:.85;margin-top:3px}
+  .qty{display:inline-flex;align-items:center;border:2px solid #fff;border-radius:8px;overflow:hidden;background:transparent}
+  .qty button{width:34px;height:36px;border:0;background:transparent;font-size:20px;color:#fff;cursor:pointer}
+  .qty button:hover{background:rgba(255,255,255,.22)}
+  .qty span{width:38px;text-align:center;font-weight:bold;color:#fff}
+  .line{min-width:96px;text-align:right;font-size:17px;font-weight:bold;color:#fff}
+  .remove{border:0;background:none;color:#ffb3b3;font-size:14px;cursor:pointer;text-decoration:underline;margin-top:6px;padding:0}
+  .right{display:flex;flex-direction:column;align-items:flex-end}
+  .summary{background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:18px 20px;margin-top:6px}
+  .summary .r{display:flex;justify-content:space-between;font-size:16px;margin:4px 0}
+  .summary .grand{font-size:24px;font-weight:bold;border-top:1px solid rgba(255,255,255,.4);padding-top:10px;margin-top:10px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .btn{display:inline-block;padding:12px 24px;border-radius:8px;border:2px solid #fff;background:#fff;color:#2b1a10;font-weight:bold;letter-spacing:1px;font-size:15px;cursor:pointer;font-family:inherit}
+  .btn:hover{opacity:.88}
+  .btn.ghost{background:transparent;color:#fff}
+  .btn.ghost:hover{background:rgba(255,255,255,.18);opacity:1}
+  .empty,.done{text-align:center;padding:40px 10px;color:#fff}
+  .big{font-size:26px;font-weight:bold;color:#fff;margin-bottom:8px}
+  @media (max-width:560px){
+    .item{flex-wrap:wrap}
+    .right{flex-direction:row;align-items:center;justify-content:space-between;width:100%}
+    .line{text-align:left}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+var KEY = "gotha_cart_v1";
+var app = document.getElementById("app");
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function money(n) { return "RM " + n.toFixed(2); }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+var lastSig = null;
+function sig() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+function save(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} lastSig = sig(); }
+
+function render() {
+  lastSig = sig();
+  var cart = load();
+  if (!cart.length) {
+    app.innerHTML = '<div class="empty"><div class="big">Your cart is empty</div>' +
+      "<p>You have not added anything yet. Pick something from the Shop menu.</p></div>";
+    return;
+  }
+  var total = 0, count = 0, html = "";
+  cart.forEach(function (it, i) {
+    var line = it.price * it.qty;
+    total += line; count += it.qty;
+    var thumb = it.image
+      ? '<img class="thumb" src="' + esc(it.image) + '" alt="">'
+      : '<div class="thumb">' + esc(it.name.charAt(0)) + "</div>";
+    html += '<div class="item">' + thumb +
+      '<div class="info"><div class="name">' + esc(it.name) + "</div>" +
+      '<div class="meta">' + (it.size ? "Size: " + esc(it.size) + " &middot; " : "") + money(it.price) + " each</div></div>" +
+      '<div class="right"><div class="qty"><button data-act="minus" data-i="' + i + '">-</button><span>' + it.qty +
+      '</span><button data-act="plus" data-i="' + i + '">+</button></div>' +
+      '<div class="line">' + money(line) + "</div>" +
+      '<button class="remove" data-act="remove" data-i="' + i + '">Remove</button></div></div>';
+  });
+  html += '<div class="summary"><div class="r"><span>Items</span><span>' + count + "</span></div>" +
+    '<div class="r"><span>Subtotal</span><span>' + money(total) + "</span></div>" +
+    '<div class="r grand"><span>GRAND TOTAL</span><span id="grand">' + money(total) + "</span></div>" +
+    '<div class="btns"><button class="btn" data-act="checkout">CHECKOUT</button>' +
+    '<button class="btn ghost" data-act="clear">CLEAR CART</button></div></div>';
+  app.innerHTML = html;
+}
+
+app.onclick = function (e) {
+  var b = e.target.closest("[data-act]");
+  if (!b) return;
+  var act = b.getAttribute("data-act"), i = parseInt(b.getAttribute("data-i"), 10);
+  var cart = load();
+  if (act === "plus" && cart[i]) cart[i].qty = Math.min(99, cart[i].qty + 1);
+  if (act === "minus" && cart[i]) cart[i].qty = Math.max(1, cart[i].qty - 1);
+  if (act === "remove") cart.splice(i, 1);
+  if (act === "clear") cart = [];
+  if (act === "checkout") {
+    var t = 0; cart.forEach(function (it) { t += it.price * it.qty; });
+    save([]);
+    app.innerHTML = '<div class="done"><div class="big">Thank you for your order!</div>' +
+      "<p>Your order total is <b>" + money(t) + "</b>.<br>We will contact you shortly to confirm payment and delivery.</p></div>";
+    return;
+  }
+  save(cart);
+  render();
+};
+
+/* keep the cart up to date when something is added from a product page (only redraws if the cart changed) */
+function refresh() { if (sig() !== lastSig) render(); }
+window.addEventListener("storage", refresh);
+window.addEventListener("focus", refresh);
+document.addEventListener("visibilitychange", refresh);
+setInterval(refresh, 1500);
+render();
+</script>
+</body>
+</html>
